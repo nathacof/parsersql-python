@@ -84,7 +84,9 @@ def check(sql: bytes, rng: random.Random) -> None:
         statement = parsersql.parse(sql, dialect=dialect, partial=True, **options)
         nodes = [] if statement.root is None else list(statement.walk())
         rest = statement.remaining
-        assert rest is None or sql.endswith(rest.encode("utf-8", "surrogateescape"))
+        assert rest is None or sql.removesuffix(b"\0").endswith(
+            rest.encode("utf-8", "surrogateescape").removesuffix(b"\0")
+        )
         del statement
         for node in rng.sample(nodes, min(5, len(nodes))):
             node.value, node.source, node.flags, repr(node)

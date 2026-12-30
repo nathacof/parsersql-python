@@ -205,7 +205,7 @@ nb::object digest_tuple(const std::string& sql, const Options& options, bool tok
     return nb::make_tuple(to_str(out.text), out.hash, out.from_tree, out.complete);
 }
 
-std::string sql_bytes(nb::handle sql) {
+std::string sql_bytes(nb::handle sql, const Options& options) {
     char* data;
     Py_ssize_t size;
     nb::object bytes;
@@ -218,6 +218,8 @@ std::string sql_bytes(nb::handle sql) {
         throw nb::type_error("sql must be str or bytes");
     }
     if (PyBytes_AsStringAndSize(bytes.ptr(), &data, &size)) throw nb::python_error();
+    // MySQL reads one NUL at the very end as the end of the statement. mysqlslap sends one.
+    if (options.mysql && size > 0 && data[size - 1] == '\0') --size;
     return std::string(data, static_cast<size_t>(size));
 }
 
@@ -275,14 +277,14 @@ NB_MODULE(_core, m) {
         .def_prop_ro("has_executable_comments", &Tree::executable_comments);
 
     m.def("parse", [](nb::handle sql, const Options& options) -> std::shared_ptr<Tree> {
-        if (options.mysql) return std::make_shared<TreeOf<Dialect::MySQL>>(sql_bytes(sql), options);
-        return std::make_shared<TreeOf<Dialect::PostgreSQL>>(sql_bytes(sql), options);
+        if (options.mysql) return std::make_shared<TreeOf<Dialect::MySQL>>(sql_bytes(sql, options), options);
+        return std::make_shared<TreeOf<Dialect::PostgreSQL>>(sql_bytes(sql, options), options);
     }, "sql"_a, "options"_a);
     m.def("root", [](std::shared_ptr<Tree> tree) -> nb::object {
         if (!tree->result().ast) return nb::none();
         return nb::cast(Node{tree, tree->result().ast});
     }, "tree"_a);
     m.def("digest", [](nb::handle sql, const Options& options, bool tokens_only) {
-        return digest_tuple(sql_bytes(sql), options, tokens_only);
+        return digest_tuple(sql_bytes(sql, options), options, tokens_only);
     }, "sql"_a, "options"_a, "tokens_only"_a);
 }

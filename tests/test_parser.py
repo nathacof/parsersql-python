@@ -214,6 +214,22 @@ def test_executable_comments_are_reported(sql):
 # Text, bytes and SQL modes.
 
 
+@pytest.mark.parametrize("sql", [b"SELECT 1\x00", b"SELECT 1;\x00", b"INSERT INTO t VALUES (1,'a')\x00"])
+def test_one_nul_byte_at_the_end_is_the_end(sql):
+    """mysqlslap sends one, and the server accepts it."""
+    assert my(sql).complete
+    assert dig(sql) == dig(sql[:-1])
+    assert dig(sql, method="tokens") == dig(sql[:-1], method="tokens")
+    assert dig(sql).complete
+
+
+@pytest.mark.parametrize("sql", [b"SELECT 1\x00\x00", b"SELECT 1\x00 + 1", b"SELECT 'a\x00"])
+def test_other_nul_bytes_are_not(sql):
+    with pytest.raises(ParseError):
+        my(sql)
+    assert not dig(sql, method="tokens").complete
+
+
 @pytest.mark.parametrize("sql", [b"SELECT '\xff\xfe'", b"SELECT 'a\x00b'", "SELECT 'h\u00e9\u4e16'".encode()])
 def test_bytes_survive(sql):
     assert my(sql).sql().encode("utf-8", "surrogateescape") == sql
