@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "parsersql-python"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Python bindings for ProxySQL's ParserSQL, with readers for MySQL logs"
 readme = "README.md"
 requires-python = ">=3.11"
