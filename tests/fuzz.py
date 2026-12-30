@@ -96,14 +96,7 @@ def check(sql: bytes, rng: random.Random) -> None:
     for method in ("auto", "tokens"):
         try:
             result = parsersql.digest(sql, dialect=dialect, method=method, **options)
-            assert (
-                result.text
-                or not result.complete
-                or not sql.strip(b"; \t\r\n\f\v")
-                or b"/*" in sql
-                or b"--" in sql
-                or b"#" in sql
-            ), sql
+            assert result.text or not result.complete, sql
         except (parsersql.LimitError, parsersql.UnsupportedError):
             pass
 

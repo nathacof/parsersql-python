@@ -53,7 +53,7 @@ class Digest(NamedTuple):
     text: str
     hash: int
     method: str  # 'tree' or 'tokens'. Hashes from the two can't be compared.
-    complete: bool  # False when the SQL was cut off, or holds more than one statement
+    complete: bool  # False when it was cut off, has more statements, or left no text
 
 
 class Statement:

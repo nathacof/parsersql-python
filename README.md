@@ -18,7 +18,7 @@ d = parsersql.digest("SELECT a FROM t WHERE id = 7", dialect="mysql")
 d.text  # 'SELECT a FROM t WHERE id = ?'
 d.hash  # 64-bit integer
 d.method  # 'tree' or 'tokens'
-d.complete  # False when the SQL was cut off
+d.complete  # False when the SQL was cut off, or the digest is empty
 ```
 
 `dialect` has no default, because the two read the same text differently. SQL can be `str` or `bytes`, and bytes that aren't UTF-8 are kept. Positions count bytes.

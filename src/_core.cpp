@@ -180,6 +180,8 @@ DigestOutput digest_tokens(const std::string& sql, const Options& options) {
             return {std::string(), FnvHash().finish(), false, false};
         }
         if (part.find_first_not_of("; \t\r\n\f\v", trace.consumed) != std::string::npos) complete = false;
+        // Nothing left, as for a comment that only the server runs: all of these share one hash.
+        if (text.empty()) complete = false;
         return {text, result.hash, false, complete};
     }
 }

@@ -96,6 +96,13 @@ def test_the_memory_limit_is_an_option():
     assert my(sql, max_memory=64 * 1024 * 1024).complete
 
 
+@pytest.mark.parametrize("method", ["auto", "tokens"])
+@pytest.mark.parametrize("sql", ["", ";", "-- x", "/*!80000 SELECT 1 */", "``", " `` ; "])
+def test_a_digest_of_nothing_is_not_complete(sql, method):
+    result = dig(sql, method=method)
+    assert (result.text, result.hash, result.complete) == ("", EMPTY_HASH, False)
+
+
 # Habit 3: two digests that can't be compared.
 
 
