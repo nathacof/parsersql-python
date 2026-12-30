@@ -5,7 +5,7 @@ Digests can change when ParserSQL changes, so each entry says which ParserSQL is
 
 ## 0.1.0 (not released yet)
 
-The first version, with ParserSQL 1.2.0.
+The first version, with ParserSQL 1.2.0. Install `parsersql-python`, and import `parsersql`.
 
 - `parse` and `digest` for MySQL and PostgreSQL statements, with errors for SQL that wasn't read completely.
 - `sources.general_log` for the general log of MySQL 5.6 and later, Percona Server and MariaDB.

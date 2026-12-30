@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-26, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +53,7 @@ jobs:
     # A private repo can't ask for the approval that the next step needs.
     if: github.event_name == 'push' && !github.event.repository.private
     runs-on: ubuntu-24.04
-    environment: {name: testpypi, url: "https://test.pypi.org/p/parsersql"}
+    environment: {name: testpypi, url: "https://test.pypi.org/p/parsersql-python"}
     permissions:
       id-token: write # for Trusted Publishing
     steps:
@@ -72,7 +72,7 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           for _ in 1 2 3 4 5 6 7 8 9 10; do
-            pip install --no-cache-dir --no-deps --only-binary :all: --index-url https://test.pypi.org/simple/ "parsersql==$version" && break
+            pip install --no-cache-dir --no-deps --only-binary :all: --index-url https://test.pypi.org/simple/ "parsersql-python==$version" && break
             sleep 15
           done
           python -c 'import parsersql; d = parsersql.digest("SELECT a FROM t WHERE id = 7", dialect="mysql"); assert d.text == "SELECT a FROM t WHERE id = ?", d.text'
@@ -80,7 +80,7 @@ jobs:
   pypi:
     needs: try-testpypi
     runs-on: ubuntu-24.04
-    environment: {name: pypi, url: "https://pypi.org/p/parsersql"} # waits for the owner's approval
+    environment: {name: pypi, url: "https://pypi.org/p/parsersql-python"} # waits for the owner's approval
     permissions:
       id-token: write # for Trusted Publishing
     steps:

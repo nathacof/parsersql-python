@@ -1,4 +1,4 @@
-# parsersql
+# parsersql-python
 
 Parse MySQL and PostgreSQL statements from Python with [ParserSQL](https://github.com/ProxySQL/ParserSQL), the parser that ProxySQL can use. It also
 reads statements out of a MySQL general log, a binary log, a relay log and the output of `SHOW FULL PROCESSLIST\G`.
@@ -6,8 +6,10 @@ reads statements out of a MySQL general log, a binary log, a relay log and the o
 **This is an independent project. It isn't an official ProxySQL project, and the ProxySQL team doesn't make or endorse it.**
 
 ```bash
-pip install parsersql
+pip install parsersql-python
 ```
+
+Then `import parsersql`. It needs Python 3.11 or later. There are packages for Linux (also Alpine) and macOS on Intel and ARM, and for Windows on Intel.
 
 ```python
 import parsersql
@@ -114,7 +116,7 @@ It reads the file itself, so no other program is needed, and checks every checks
 - **Values:** text and binary columns are `bytes`, because the character set isn't decoded. Dates and times are text, as MySQL prints them, and a `timestamp` is in UTC. `enum` and
   `set` are numbers. A JSON column is Python data, or `PartialJson` with `binlog_row_value_options=PARTIAL_JSON`.
 - **Values that a statement takes from elsewhere aren't given:** user variables, `LAST_INSERT_ID()`, `RAND()`, and the data of `LOAD DATA`.
-- **Compressed transactions** (`binlog_transaction_compression`) need `pip install parsersql[zstd]`, or Python 3.14. **Encrypted logs** can't be read.
+- **Compressed transactions** (`binlog_transaction_compression`) need `pip install "parsersql-python[zstd]"`, or Python 3.14. **Encrypted logs** can't be read.
 - A log that the server is writing can end in the middle of an event. You get everything before it, and then `SourceError`.
 
 One core read about 46,000 records a second from a row-based log of MySQL 8.4.
@@ -178,7 +180,7 @@ Never put SQL from a real server in this repo. How to make a release is in [RELE
 
 To move to a new ParserSQL release, check out its tag in `extern/ParserSQL`, run all of the above, and list the digests that changed.
 
-It needs Linux, Python 3.11 or later, and a C++17 compiler. One package covers Python 3.12 and later. Windows, macOS and ARM aren't tested.
+It needs Python 3.11 or later and a C++17 compiler. One package covers Python 3.12 and later. The tests run on every system that has a package, and the sanitizers on Linux.
 
 ## License
 

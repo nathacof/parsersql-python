@@ -8,20 +8,21 @@ PyPI until the owner approves the `pypi` environment on the run's page. No passw
 
 The order matters. On a private repo, GitHub's free, Pro and Team plans can't ask for an approval, so `release.yml` refuses to upload from one.
 
-1. Decide on the name. A name on PyPI can't be reserved without uploading, and an uploaded version can never be replaced.
-2. Make the repo public.
-3. In the repo's Settings, Environments: make `testpypi`, and `pypi`. In `pypi`, turn on **Required reviewers** and add yourself. Leave "Prevent self-review" off if you also
+1. Make the repo public.
+2. In the repo's Settings, Environments: make `testpypi`, and `pypi`. In `pypi`, turn on **Required reviewers** and add yourself. Leave "Prevent self-review" off if you also
    push the tag. For both, allow only tags that match `v*` under "Deployment branches and tags".
-4. Make an account on <https://pypi.org> and another on <https://test.pypi.org>. They are separate. Turn on two-factor authentication on both, and save the recovery codes.
-5. On both sites, open Publishing in the account's sidebar and add a pending publisher for GitHub:
+3. Make an account on <https://pypi.org> and another on <https://test.pypi.org>. They are separate. Turn on two-factor authentication on both, and save the recovery codes.
+4. On both sites, open Publishing in the account's sidebar and add a pending publisher for GitHub:
 
    | Field | Value |
    |---|---|
-   | PyPI project name | `parsersql` |
+   | PyPI project name | `parsersql-python` |
    | Owner | `nathacof` |
    | Repository name | `parsersql-python` |
    | Workflow name | `release.yml` |
    | Environment name | `pypi` on pypi.org, `testpypi` on test.pypi.org |
+
+   This doesn't reserve the name. The first upload does, and an uploaded version can never be replaced.
 
 ## Every release
 
