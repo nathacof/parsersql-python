@@ -216,7 +216,7 @@ def test_executable_comments_are_reported(sql):
 
 @pytest.mark.parametrize("sql", [b"SELECT 1\x00", b"SELECT 1;\x00", b"INSERT INTO t VALUES (1,'a')\x00"])
 def test_one_nul_byte_at_the_end_is_the_end(sql):
-    """mysqlslap sends one, and the server accepts it."""
+    """Some clients send one, and the server accepts it."""
     assert my(sql).complete
     assert dig(sql) == dig(sql[:-1])
     assert dig(sql, method="tokens") == dig(sql[:-1], method="tokens")

@@ -9,6 +9,8 @@ from ._files import Lines, Source, SourceError, open_lines, text
 
 _ROW = re.compile(rb"\*{27} (\d+)\. row \*{27}\r?\n?")
 _SAMPLE = re.compile(rb"TS (\d+)\.(\d{1,9}) \d{4}-\d\d-\d\d \d\d:\d\d:\d\d\r?\n?")
+# An interactive client prints this and an empty line after the last row.
+_COUNT = re.compile(rb"(\d+) rows? in set(?:, \d+ warnings?)? \([^()\n]* sec\)\r?\n?")
 _FIELDS = ("Id", "User", "Host", "db", "Command", "Time", "State", "Info")
 # MariaDB and Percona Server print these after Info.
 _AFTER_INFO = ("Progress", "Time_ms", "Rows_sent", "Rows_examined")
@@ -18,7 +20,7 @@ _AFTER_INFO = ("Progress", "Time_ms", "Rows_sent", "Rows_examined")
 class ProcesslistRow:
     """One connection. Its repr leaves the SQL out, because it can hold values."""
 
-    sample_time: datetime | None  # from pt-stalk's TS line
+    sample_time: datetime | None  # from a TS line before the rows
     id: int
     user: str
     host: str
@@ -40,11 +42,18 @@ def _starts_row(line: bytes, following: bytes, number: int | None) -> bool:
     )
 
 
+def _ends_rows(line: bytes, following: bytes, number: int) -> bool:
+    match = _COUNT.fullmatch(line)
+    return bool(match and int(match[1]) == number and not following.strip(b"\r\n"))
+
+
 def _null(value: str) -> str | None:
     return None if value == "NULL" else value
 
 
-def _read_row(lines: Lines, number: int, sample: datetime | None, full: bool) -> ProcesslistRow:
+def _read_row(
+    lines: Lines, number: int, sample: datetime | None, full: bool, crlf: bool
+) -> ProcesslistRow:
     first_line = lines.number
     values: dict[str, str] = {}
     width = 0
@@ -64,7 +73,11 @@ def _read_row(lines: Lines, number: int, sample: datetime | None, full: bool) ->
     while (ahead := lines.peek()) and not _starts_row(ahead, lines.peek(1), number + 1):
         if _SAMPLE.fullmatch(ahead) and (_starts_row(lines.peek(1), lines.peek(2), 1) or not lines.peek(1)):
             break
+        if _ends_rows(ahead, lines.peek(1), number):
+            break
         info.append(lines.next() or b"")
+    if crlf:  # the terminal or the system made them, not the query
+        info = [part[:-2] + b"\n" if part.endswith(b"\r\n") else part for part in info]
     cut = not info[-1].endswith(b"\n")
 
     # Longer names than Command mean that there are fields after Info.
@@ -96,9 +109,10 @@ def _read_row(lines: Lines, number: int, sample: datetime | None, full: bool) ->
 
 
 def processlist(source: Source, *, full: bool = True) -> Iterator[ProcesslistRow]:
-    """Read ``SHOW FULL PROCESSLIST`` printed vertically, as ``mysql -E`` and ``pt-stalk`` do.
+    r"""Read the output of ``SHOW FULL PROCESSLIST\G``, which has one field on each line.
 
-    A pt-stalk file holds many samples, and ``sample_time`` tells them apart. Pass
+    A file can hold many samples. ``sample_time`` tells them apart if each starts with a line
+    ``TS <seconds since 1970>.<fraction> <date> <time>``, and is None without such lines. Pass
     ``full=False`` for ``SHOW PROCESSLIST`` without FULL, which cuts SQL at 100 characters.
     """
     with open_lines(source) as lines:
@@ -111,6 +125,6 @@ def processlist(source: Source, *, full: bool = True) -> Iterator[ProcesslistRow
                 number = 0
             elif _starts_row(line, lines.peek(), number + 1) or _starts_row(line, lines.peek(), 1):
                 number = int(_ROW.fullmatch(line)[1])  # type: ignore[index]
-                yield _read_row(lines, number, sample, full)
-            elif line.strip():
+                yield _read_row(lines, number, sample, full, line.endswith(b"\r\n"))
+            elif line.strip() and not _ends_rows(line, lines.peek(), number):
                 raise SourceError("expected a row or a TS line", lines.number)

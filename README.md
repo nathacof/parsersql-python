@@ -1,7 +1,7 @@
 # parsersql
 
 Parse MySQL and PostgreSQL statements from Python with [ParserSQL](https://github.com/ProxySQL/ParserSQL), the parser that ProxySQL can use. It also
-reads statements out of a MySQL general log, a binary log, a relay log and a `pt-stalk` processlist file.
+reads statements out of a MySQL general log, a binary log, a relay log and the output of `SHOW FULL PROCESSLIST\G`.
 
 This is an independent project. It isn't made or endorsed by the ProxySQL team.
 
@@ -32,8 +32,8 @@ for entry in sources.general_log("general.log"):
     if entry.sql is not None and not entry.truncated:
         print(entry.time, entry.thread_id, parsersql.digest(entry.sql, dialect="mysql").text)
 
-for row in sources.processlist("2026_12_30_12_35_20-processlist"):
-    print(row.sample_time, row.id, row.time, row.sql)
+for row in sources.processlist("processlist.txt"):
+    print(row.id, row.user, row.time, row.sql)
 ```
 
 All of them read one record at a time. They stop with `SourceError`, and a position, at text they don't understand.
@@ -50,12 +50,44 @@ All of them read one record at a time. They stop with `SourceError`, and a posit
 - A general log can't be read with certainty. A string with a line break in it can hold text that looks exactly like the next entry.
 - The general log and the processlist don't say which SQL mode was on. If you use `ANSI_QUOTES` or `NO_BACKSLASH_ESCAPES`, pass `ansi_quotes=True` or
   `backslash_escapes=False` to `parse` and `digest`.
-- `SHOW PROCESSLIST` without `FULL` cuts SQL at 100 characters. Pass `full=False` for such a file.
-
 - `EXECUTE` in SQL makes two entries, `Query` and `Execute`, and `PREPARE` makes `Query` and `Prepare`. Count by `entry.command` if that matters.
-- `pt-stalk` gets its text through the `mysql` client. When its locale isn't UTF-8, other characters arrive as `?`, and can't be brought back.
 
 One core read, parsed and digested about 57,000 entries a second in a test with one mid-sized query, or 149,000 with `method="tokens"`.
+
+### Processlists
+
+It reads the output of `SHOW FULL PROCESSLIST\G`: saved to a file, or copied from a terminal.
+
+```bash
+mysql -e 'SHOW FULL PROCESSLIST\G' > processlist.txt
+```
+
+```
+*************************** 1. row ***************************
+     Id: 8
+   User: app
+   Host: localhost
+     db: shop
+Command: Query
+   Time: 1
+  State: User sleep
+   Info: select sleep(4)
+```
+
+To take many samples in one file, put a line with the time before each. `row.sample_time` then tells them apart, and is `None` without those lines:
+
+```bash
+for i in $(seq 10); do
+  date '+TS %s.%N %F %T'
+  mysql -e 'SHOW FULL PROCESSLIST\G'
+  sleep 1
+done > processlist.txt
+```
+
+- **Use `\G`, not `;`.** The table that `;` prints can't be read.
+- **Copy only the rows,** and the `3 rows in set` line if you like. A prompt such as `mysql>` is an error.
+- **Without `FULL`, SQL is cut at 100 characters.** Pass `full=False` for such a file.
+- **The client writes `?` for characters that its character set doesn't have.** Add `--default-character-set=utf8mb4` if your terminal isn't UTF-8.
 
 ### Binary logs and relay logs
 
@@ -68,8 +100,7 @@ for r in sources.binlog("binlog.000001"):  # a relay log works the same way
         print(r.time, r.gtid, r.action, r.db, r.table, len(r.rows), "rows")
 ```
 
-It reads the file itself, without `mysqlbinlog`, and checks every checksum. The text that `mysqlbinlog` prints can't be read back with certainty, because a string can hold
-its end marker.
+It reads the file itself, so no other program is needed, and checks every checksum.
 
 - **Row-based logging stores changed rows, not SQL.** The SQL is there only if `binlog_rows_query_log_events` was on (MariaDB: `binlog_annotate_row_events`). Then it
   comes as a `Statement` with `row_based=True`, and again as `sql` on each `RowChange`. Without it, `RowChange.sql` is `None`. In our test, MariaDB's relay log didn't have it.

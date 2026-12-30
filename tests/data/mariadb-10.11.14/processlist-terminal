@@ -1,0 +1,24 @@
+*************************** 1. row ***************************
+      Id: 4
+    User: root
+    Host: localhost
+      db: NULL
+ Command: Query
+    Time: 1
+   State: User sleep
+    Info: select sleep(4), 'a
+2 rows in set (0.00 sec)
+x'
+Progress: 0.000
+*************************** 2. row ***************************
+      Id: 5
+    User: root
+    Host: localhost
+      db: NULL
+ Command: Query
+    Time: 0
+   State: starting
+    Info: show full processlist
+Progress: 0.000
+2 rows in set (0.001 sec)
+

@@ -218,7 +218,7 @@ std::string sql_bytes(nb::handle sql, const Options& options) {
         throw nb::type_error("sql must be str or bytes");
     }
     if (PyBytes_AsStringAndSize(bytes.ptr(), &data, &size)) throw nb::python_error();
-    // MySQL reads one NUL at the very end as the end of the statement. mysqlslap sends one.
+    // MySQL reads one NUL at the very end as the end of the statement. Some clients send one.
     if (options.mysql && size > 0 && data[size - 1] == '\0') --size;
     return std::string(data, static_cast<size_t>(size));
 }

@@ -154,6 +154,40 @@ def test_processlist_of_a_real_server(server):
         assert row.sample_time is None
 
 
+TERMINAL = sorted(path.parent.name for path in DATA.glob("*/processlist-terminal"))
+COUNT_INSIDE = "select sleep(4), 'a\n2 rows in set (0.00 sec)\nx'"
+
+
+@pytest.mark.parametrize("server", TERMINAL)
+@pytest.mark.parametrize("line_end", [b"\n", b"\r\n"])
+def test_processlist_from_an_interactive_client(server, line_end):
+    """It ends with "3 rows in set (0.00 sec)", which isn't part of the last query."""
+    data = (DATA / server / "processlist-terminal").read_bytes()
+    found = rows(data.replace(b"\n", line_end))
+    assert [r.sql for r in found if r.sql] == [COUNT_INSIDE, "show full processlist"]
+    assert not any(r.truncated for r in found)
+    assert len({tuple(r.extra) for r in found}) == 1
+    assert [r.id for r in rows(data * 2)] == [r.id for r in found] * 2
+    assert [r.sql for r in rows(data.rstrip(b"\n"))] == [r.sql for r in found]
+
+
+@pytest.mark.parametrize("server", TERMINAL)
+def test_a_prompt_after_the_processlist_is_an_error(server):
+    with pytest.raises(SourceError):
+        rows((DATA / server / "processlist-terminal").read_bytes() + b"mysql> exit\n")
+
+
+@pytest.mark.parametrize("count", [b"1 row in set (0.00 sec)", b"1 row in set, 2 warnings (1 min 2.50 sec)"])
+def test_the_count_after_one_row(count):
+    assert [r.sql for r in rows(row(1, b"select 1") + count + b"\n\n")] == ["select 1"]
+
+
+@pytest.mark.parametrize("count", [b"2 rows in set (0.00 sec)\n\n", b"1 row in set (0.00 sec)\nx"])
+def test_a_count_that_belongs_to_the_query(count):
+    """The wrong number, or no empty line after it."""
+    assert rows(row(1, b"select '\n" + count + b"'"))[0].sql == f"select '\n{count.decode()}'"
+
+
 def row(number, info, after=b"", width=7):
     fields = [
         (b"Id", b"9"),

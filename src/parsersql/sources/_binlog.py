@@ -488,7 +488,7 @@ def _zstd(data: bytes, size: int | None) -> bytes:
 def binlog(source: str | os.PathLike[str] | BinaryIO) -> Iterator[Statement | RowChange]:
     """Read the statements and row changes of a binary log or a relay log, one at a time.
 
-    It reads the file itself, without ``mysqlbinlog``. With row-based logging the SQL is there
+    It reads the file itself, so no other program is needed. With row-based logging the SQL is there
     only when ``binlog_rows_query_log_events`` was on (in MariaDB, ``binlog_annotate_row_events``).
     """
     if isinstance(source, (str, os.PathLike)):

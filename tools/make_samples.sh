@@ -51,6 +51,7 @@ for _ in 1 2; do
 done
 mysql -Ee 'SHOW PROCESSLIST' >"$out/processlist-not-full"
 wait "$query"
+# tests/data/*/processlist-terminal was copied by hand from an interactive client, with SHOW FULL PROCESSLIST\G.
 stop
 start
 mysql -e "select 'after restart'" >/dev/null

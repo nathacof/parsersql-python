@@ -128,7 +128,7 @@ def test_a_change_without_its_statement(server):
 
 @pytest.mark.parametrize("server", SERVERS)
 def test_a_relay_log_has_what_the_source_logged(server):
-    """The original statements don't reach MariaDB's relay log, as mariadb-binlog also shows."""
+    """The original statements don't reach MariaDB's relay log."""
     lost = server == MARIADB
 
     def content(kind):
