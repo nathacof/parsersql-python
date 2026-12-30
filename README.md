@@ -1,0 +1,115 @@
+# parsersql
+
+Parse MySQL and PostgreSQL statements from Python with [ParserSQL](https://github.com/ProxySQL/ParserSQL), the parser that ProxySQL can use. It also
+reads statements out of a MySQL general log and a `pt-stalk` processlist file.
+
+This is an independent project. It isn't made or endorsed by the ProxySQL team.
+
+```python
+import parsersql
+
+s = parsersql.parse("SELECT a FROM t WHERE id = 7", dialect="mysql")
+s.type  # 'SELECT'
+s.sql()  # 'SELECT a FROM t WHERE id = 7'
+[n.type for n in s.walk()]
+s.to_dict()  # plain Python data
+
+d = parsersql.digest("SELECT a FROM t WHERE id = 7", dialect="mysql")
+d.text  # 'SELECT a FROM t WHERE id = ?'
+d.hash  # 64-bit integer
+d.method  # 'tree' or 'tokens'
+d.complete  # False when the SQL was cut off
+```
+
+`dialect` has no default, because the two read the same text differently. SQL can be `str` or `bytes`, and bytes that aren't UTF-8 are kept. Positions count bytes.
+
+## Reading logs
+
+```python
+from parsersql import sources
+
+for entry in sources.general_log("general.log"):
+    if entry.sql is not None and not entry.truncated:
+        print(entry.time, entry.thread_id, parsersql.digest(entry.sql, dialect="mysql").text)
+
+for row in sources.processlist("2026_12_30_12_35_20-processlist"):
+    print(row.sample_time, row.id, row.time, row.sql)
+```
+
+Both read one record at a time. They stop with `SourceError`, and a position, at text they don't understand.
+
+| | General log | Processlist | Parser |
+|---|---|---|---|
+| MySQL 8.0 and later | tested on 8.0 | tested on 8.0 | yes |
+| MySQL 5.6 and 5.7 | tested | tested | yes, except some SQL that 8.0 removed |
+| MariaDB | tested on 10.11 | tested on 10.11 | ordinary queries. Most MariaDB-only SQL raises `ParseError` |
+
+- MySQL 5.6 and MariaDB write the time only when the second changes, and without a time zone. `time_carried` says when a time was carried over from an
+  earlier line. Pass `tz=` to get times with a zone.
+- A general log can't be read with certainty. A string with a line break in it can hold text that looks exactly like the next entry.
+- The general log and the processlist don't say which SQL mode was on. If you use `ANSI_QUOTES` or `NO_BACKSLASH_ESCAPES`, pass `ansi_quotes=True` or
+  `backslash_escapes=False` to `parse` and `digest`.
+- `SHOW PROCESSLIST` without `FULL` cuts SQL at 100 characters. Pass `full=False` for such a file.
+
+- `EXECUTE` in SQL makes two entries, `Query` and `Execute`, and `PREPARE` makes `Query` and `Prepare`. Count by `entry.command` if that matters.
+- Percona Server's extra processlist fields are read, but were tested with made-up rows only.
+
+One core read, parsed and digested about 57,000 entries a second in a test with one mid-sized query, or 149,000 with `method="tokens"`.
+
+## Errors you will meet
+
+| You run | You get | Because |
+|---|---|---|
+| `parse("SELEC 1", ...)` | `ParseError: SQL not understood at byte 6` | ParserSQL says OK to this. We don't |
+| `parse("SELECT 1; DROP TABLE t", ...)` | `ParseError` | one statement at a time |
+| `parse("SHOW TABLES", ...)` | `ParseError` | ParserSQL recognizes it, but doesn't read all of it. `partial=True` gives `type` and `complete=False` |
+| `parse("COMMIT", ...).to_dict()` | `UnsupportedError` | it was read, but there is no tree. `root` is `None` |
+| `parse` on a very large `INSERT` | `LimitError` | the default limit is 4 MB of parser memory. Pass `max_memory=` |
+
+An error never contains the SQL, because SQL can hold passwords. All of them are `ParserSQLError`, which is a `ValueError`.
+
+## Before you export digests
+
+A digest hides values, also in a query that was cut off in the middle of a string, and in `SET PASSWORD`, `CREATE USER` and `CHANGE REPLICATION SOURCE`. **It doesn't hide**:
+
+- optimizer hints, `/*+ ... */`
+- file names in `LOAD DATA`
+- the values of an `enum` or `set` column
+- anything in a table, column or variable name
+
+## Good to know
+
+- **A query that was cut off can still parse.** `SELECT a FROM users WH` is valid SQL, with `WH` as an alias. Only the source knows: check `entry.truncated`.
+- **Don't mix digests from the two methods.** They write the same query differently. To count queries, use `method="tokens"` for all of them.
+- **Store the module's version with a stored hash.** ParserSQL changes its digests between releases. The hash isn't the one in `stats_mysql_query_digest` or in
+  `performance_schema`.
+- **Executable comments aren't in the tree.** For `SELECT 1 /*!80000 + 1 */` the server adds 1. `has_executable_comments` is then true.
+- **Values keep their SQL spelling.** `'it''s'` isn't decoded.
+- **`json.dumps` can hit Python's recursion limit** on a very deep `to_dict()`.
+
+## Build it
+
+```bash
+git clone --recurse-submodules <this repo>
+pip install .[test]
+pytest
+```
+
+To check a change to the C++ part, build it with sanitizers, and run the tests and the random input:
+
+```bash
+pip install --config-settings=cmake.define.PARSERSQL_SANITIZE=ON .[test]
+export LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so) $(gcc -print-file-name=libstdc++.so)" ASAN_OPTIONS=detect_leaks=0
+pytest && python tests/fuzz.py 60 1
+```
+
+`tests/compare_original.py` compares this module with the original library on your own SQL files. `tools/make_samples.sh` makes the files in `tests/data`.
+Never put SQL from a real server in this repo.
+
+To move to a new ParserSQL release, check out its tag in `extern/ParserSQL`, run all of the above, and list the digests that changed.
+
+It needs Linux, Python 3.11 or later, and a C++17 compiler. One package covers Python 3.12 and later. Windows, macOS and ARM aren't tested.
+
+## License
+
+GPL version 3, the same as ParserSQL. A program that you give to others and that imports this module needs a compatible license.

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "parsersql"
+version = "0.1.0.dev0"
+description = "Python bindings for ProxySQL's ParserSQL, with readers for MySQL logs"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Topic :: Database",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[tool.scikit-build]
+minimum-version = "0.10"
+wheel.py-api = "cp312"
+wheel.packages = ["src/parsersql"]
+sdist.exclude = ["extern/ParserSQL/third_party", "extern/ParserSQL/tests", "extern/ParserSQL/docs", "extern/ParserSQL/bench", "extern/ParserSQL/tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+
+[tool.cibuildwheel]
+build = ["cp311-manylinux_x86_64", "cp312-manylinux_x86_64"]
+test-requires = "pytest"
+test-command = "pytest {project}/tests"

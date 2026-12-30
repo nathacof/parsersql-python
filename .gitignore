@@ -1,0 +1,7 @@
+build/
+dist/
+wheelhouse/
+*.so
+__pycache__/
+.venv*/
+.pytest_cache/
