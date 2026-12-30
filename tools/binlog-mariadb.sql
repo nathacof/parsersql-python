@@ -1,0 +1,4 @@
+use d; set session binlog_format=ROW; set time_zone='+00:00';
+create table mc (id int primary key, a text compressed, b varchar(300) compressed, i inet6, u uuid, j json); insert into mc values (1, repeat('q',500), repeat('w',200), '::1', '123e4567-e89b-12d3-a456-426655440000','{"a":1}'),(2,'','x',null,null,null);
+set global log_bin_compress=ON; insert into st values (20, repeat('compressed ',7)); set session binlog_format=STATEMENT; insert into st values (21, '                                                                compressed'), (22,repeat('a',70)) /* aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa */; set global log_bin_compress=OFF;
+flush logs;

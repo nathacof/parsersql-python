@@ -31,6 +31,7 @@ jobs:
           export ASAN_OPTIONS=detect_leaks=0
           pytest
           python tests/fuzz.py 60 "$GITHUB_RUN_NUMBER"
+          python tests/fuzz_binlog.py 30 "$GITHUB_RUN_NUMBER"
   wheels:
     runs-on: ubuntu-24.04
     steps:

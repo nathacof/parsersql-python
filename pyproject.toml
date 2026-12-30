@@ -19,7 +19,8 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
+zstd = ["zstandard>=0.22; python_version < '3.14'"]
+test = ["pytest>=8", "zstandard>=0.22"]
 
 [tool.scikit-build]
 minimum-version = "0.10"
@@ -36,5 +37,5 @@ line-length = 110
 
 [tool.cibuildwheel]
 build = ["cp311-manylinux_x86_64", "cp312-manylinux_x86_64"]
-test-requires = "pytest"
+test-requires = ["pytest", "zstandard"]
 test-command = "pytest {project}/tests"

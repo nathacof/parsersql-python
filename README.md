@@ -1,7 +1,7 @@
 # parsersql
 
 Parse MySQL and PostgreSQL statements from Python with [ParserSQL](https://github.com/ProxySQL/ParserSQL), the parser that ProxySQL can use. It also
-reads statements out of a MySQL general log and a `pt-stalk` processlist file.
+reads statements out of a MySQL general log, a binary log, a relay log and a `pt-stalk` processlist file.
 
 This is an independent project. It isn't made or endorsed by the ProxySQL team.
 
@@ -36,14 +36,14 @@ for row in sources.processlist("2026_12_30_12_35_20-processlist"):
     print(row.sample_time, row.id, row.time, row.sql)
 ```
 
-Both read one record at a time. They stop with `SourceError`, and a position, at text they don't understand.
+All of them read one record at a time. They stop with `SourceError`, and a position, at text they don't understand.
 
-| | General log | Processlist | Parser |
-|---|---|---|---|
-| MySQL 8.0 and later | tested on 8.0, 8.4 and 9.7 | tested on 8.0, 8.4 and 9.7 | yes |
-| Percona Server 8.0 | tested | tested | yes |
-| MySQL 5.6 and 5.7 | tested | tested | yes, except some SQL that 8.0 removed |
-| MariaDB | tested on 10.11 | tested on 10.11 | ordinary queries. Most MariaDB-only SQL raises `ParseError` |
+| | General log, processlist, binary log and relay log | Parser |
+|---|---|---|
+| MySQL 8.0 and later | tested on 8.0, 8.4 and 9.7 | yes |
+| Percona Server 8.0 | tested | yes |
+| MySQL 5.6 and 5.7 | tested | yes, except some SQL that 8.0 removed |
+| MariaDB | tested on 10.11 | ordinary queries. Most MariaDB-only SQL raises `ParseError` |
 
 - MySQL 5.6 and MariaDB write the time only when the second changes, and without a time zone. `time_carried` says when a time was carried over from an
   earlier line. Pass `tz=` to get times with a zone.
@@ -56,6 +56,33 @@ Both read one record at a time. They stop with `SourceError`, and a position, at
 - `pt-stalk` gets its text through the `mysql` client. When its locale isn't UTF-8, other characters arrive as `?`, and can't be brought back.
 
 One core read, parsed and digested about 57,000 entries a second in a test with one mid-sized query, or 149,000 with `method="tokens"`.
+
+### Binary logs and relay logs
+
+```python
+for r in sources.binlog("binlog.000001"):  # a relay log works the same way
+    if isinstance(r, sources.Statement):
+        options = {"ansi_quotes": r.ansi_quotes, "backslash_escapes": r.backslash_escapes}
+        print(r.time, r.gtid, r.db, parsersql.parse(r.sql, dialect="mysql", partial=True, **options).type)
+    else:  # sources.RowChange
+        print(r.time, r.gtid, r.action, r.db, r.table, len(r.rows), "rows")
+```
+
+It reads the file itself, without `mysqlbinlog`, and checks every checksum. The text that `mysqlbinlog` prints can't be read back with certainty, because a string can hold
+its end marker.
+
+- **Row-based logging stores changed rows, not SQL.** The SQL is there only if `binlog_rows_query_log_events` was on (MariaDB: `binlog_annotate_row_events`). Then it
+  comes as a `Statement` with `row_based=True`, and again as `sql` on each `RowChange`. Without it, `RowChange.sql` is `None`. In our test, MariaDB's relay log didn't have it.
+- **`rows` holds the real values.** They stay out of the `repr`, but not out of `rows`. Each row is `(before, after)`, with column numbers from 0 as keys.
+- **Column names** need `binlog_row_metadata=FULL`. MySQL 5.6, 5.7 and MariaDB's default don't log whether a number is unsigned: then `unsigned` is `None`, and a
+  large unsigned number comes out negative.
+- **Values:** text and binary columns are `bytes`, because the character set isn't decoded. Dates and times are text, as MySQL prints them, and a `timestamp` is in UTC. `enum` and
+  `set` are numbers. A JSON column is Python data, or `PartialJson` with `binlog_row_value_options=PARTIAL_JSON`.
+- **Values that a statement takes from elsewhere aren't given:** user variables, `LAST_INSERT_ID()`, `RAND()`, and the data of `LOAD DATA`.
+- **Compressed transactions** (`binlog_transaction_compression`) need `pip install parsersql[zstd]`, or Python 3.14. **Encrypted logs** can't be read.
+- A log that the server is writing can end in the middle of an event. You get everything before it, and then `SourceError`.
+
+One core read about 46,000 records a second from a row-based log of MySQL 8.4.
 
 ## Errors you will meet
 
@@ -100,6 +127,8 @@ pip install .[test]
 pytest
 ```
 
+To check a change to the binary log reader, run `python tests/fuzz_binlog.py 60 1`. It damages the logs in `tests/data` at random.
+
 To check a change to the C++ part, build it with sanitizers, and run the tests and the random input:
 
 ```bash
@@ -108,7 +137,8 @@ export LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=lib
 pytest && python tests/fuzz.py 60 1
 ```
 
-`tests/compare_original.py` compares this module with the original library on your own SQL files. `tools/make_samples.sh` makes the files in `tests/data`.
+`tests/compare_original.py` compares this module with the original library on your own SQL files. `tools/make_samples.sh` and
+`tools/make_binlog_samples.sh` make the files in `tests/data`.
 Never put SQL from a real server in this repo.
 
 To move to a new ParserSQL release, check out its tag in `extern/ParserSQL`, run all of the above, and list the digests that changed.

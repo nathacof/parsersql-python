@@ -13,9 +13,10 @@ Source = str | os.PathLike[str] | BinaryIO
 class SourceError(ValueError):
     """The file isn't in the format that was expected. It never contains text from the file."""
 
-    def __init__(self, message: str, line: int) -> None:
-        super().__init__(f"line {line}: {message}")
-        self.line = line
+    def __init__(self, message: str, line: int | None = None, *, position: int | None = None) -> None:
+        super().__init__(f"line {line}: {message}" if position is None else f"byte {position}: {message}")
+        self.line = line  # in a text file
+        self.position = position  # in a binary log
 
 
 class Lines:
