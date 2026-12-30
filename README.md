@@ -40,7 +40,8 @@ Both read one record at a time. They stop with `SourceError`, and a position, at
 
 | | General log | Processlist | Parser |
 |---|---|---|---|
-| MySQL 8.0 and later | tested on 8.0 | tested on 8.0 | yes |
+| MySQL 8.0 and later | tested on 8.0, 8.4 and 9.7 | tested on 8.0, 8.4 and 9.7 | yes |
+| Percona Server 8.0 | tested | tested | yes |
 | MySQL 5.6 and 5.7 | tested | tested | yes, except some SQL that 8.0 removed |
 | MariaDB | tested on 10.11 | tested on 10.11 | ordinary queries. Most MariaDB-only SQL raises `ParseError` |
 
@@ -52,7 +53,7 @@ Both read one record at a time. They stop with `SourceError`, and a position, at
 - `SHOW PROCESSLIST` without `FULL` cuts SQL at 100 characters. Pass `full=False` for such a file.
 
 - `EXECUTE` in SQL makes two entries, `Query` and `Execute`, and `PREPARE` makes `Query` and `Prepare`. Count by `entry.command` if that matters.
-- Percona Server's extra processlist fields are read, but were tested with made-up rows only.
+- `pt-stalk` gets its text through the `mysql` client. When its locale isn't UTF-8, other characters arrive as `?`, and can't be brought back.
 
 One core read, parsed and digested about 57,000 entries a second in a test with one mid-sized query, or 149,000 with `method="tokens"`.
 
@@ -93,7 +94,8 @@ A digest hides values, also in a query that was cut off in the middle of a strin
 ## Build it
 
 ```bash
-git clone --recurse-submodules <this repo>
+git clone --recurse-submodules https://github.com/nathacof/parsersql-python
+cd parsersql-python
 pip install .[test]
 pytest
 ```

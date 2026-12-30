@@ -1,0 +1,75 @@
+/usr/sbin/mysqld, Version: 8.4.8 (MySQL Community Server - GPL). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time                 Id Command    Argument
+2026-12-30T14:02:07.911239Z	    0 Execute	CREATE TABLE performance_schema.innodb_redo_log_files(
+`FILE_ID` BIGINT NOT NULL COMMENT 'Id of the file.',
+`FILE_NAME` VARCHAR(2000) NOT NULL COMMENT 'Path to the file.',
+`START_LSN` BIGINT NOT NULL COMMENT 'LSN of the first block in the file.',
+`END_LSN` BIGINT NOT NULL COMMENT 'LSN after the last block in the file.',
+`SIZE_IN_BYTES` BIGINT NOT NULL COMMENT 'Size of the file (in bytes).',
+`IS_FULL` TINYINT NOT NULL COMMENT '1 iff file has no free space inside.',
+`CONSUMER_LEVEL` INT NOT NULL COMMENT 'All redo log consumers registered on smaller levels than this value, have already consumed this file.'
+)engine = 'performance_schema'
+2026-12-30T14:02:08.046144Z	    7 Connect	root@localhost on  using Socket
+2026-12-30T14:02:08.046370Z	    7 Query	select @@version_comment limit 1
+2026-12-30T14:02:08.046528Z	    7 Query	select 1
+2026-12-30T14:02:08.046599Z	    7 Quit	
+2026-12-30T14:02:08.053194Z	    8 Connect	root@localhost on  using Socket
+2026-12-30T14:02:08.053340Z	    8 Query	select @@version_comment limit 1
+2026-12-30T14:02:08.053522Z	    8 Query	create database d
+2026-12-30T14:02:08.055388Z	    8 Query	SELECT DATABASE()
+2026-12-30T14:02:08.055571Z	    8 Init DB	d
+2026-12-30T14:02:08.055693Z	    8 Query	create table t (id int primary key, s varchar(50))
+2026-12-30T14:02:08.067375Z	    8 Query	insert into t values (1,'one'),(2,'multi
+line	tab')
+2026-12-30T14:02:08.071269Z	    8 Query	PREPARE p FROM ...
+2026-12-30T14:02:08.071776Z	    8 Prepare	select s from t where id = ?
+2026-12-30T14:02:08.071870Z	    8 Query	set @i = 1
+2026-12-30T14:02:08.071986Z	    8 Query	execute p using @i
+2026-12-30T14:02:08.071995Z	    8 Execute	select s from t where id = 1
+2026-12-30T14:02:08.072302Z	    8 Query	deallocate prepare p
+2026-12-30T14:02:08.072370Z	    8 Query	select s
+  from t
+
+ where id = 2
+2026-12-30T14:02:08.072468Z	    8 Query	select  'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+2026-12-30T14:02:08.072512Z	    8 Quit	
+2026-12-30T14:02:08.079785Z	    9 Connect	root@localhost on  using Socket
+2026-12-30T14:02:08.079884Z	    9 Query	select @@version_comment limit 1
+2026-12-30T14:02:08.080115Z	    9 Query	select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+2026-12-30T14:02:08.485478Z	   10 Connect	root@localhost on  using Socket
+2026-12-30T14:02:08.485981Z	   10 Query	select @@version_comment limit 1
+2026-12-30T14:02:08.486196Z	   10 Query	SHOW FULL PROCESSLIST
+2026-12-30T14:02:08.486328Z	   10 Quit	
+2026-12-30T14:02:08.797592Z	   11 Connect	root@localhost on  using Socket
+2026-12-30T14:02:08.797856Z	   11 Query	select @@version_comment limit 1
+2026-12-30T14:02:08.798105Z	   11 Query	SHOW FULL PROCESSLIST
+2026-12-30T14:02:08.798232Z	   11 Quit	
+2026-12-30T14:02:09.107353Z	   12 Connect	root@localhost on  using Socket
+2026-12-30T14:02:09.107524Z	   12 Query	select @@version_comment limit 1
+2026-12-30T14:02:09.107676Z	   12 Query	SHOW PROCESSLIST
+2026-12-30T14:02:09.107783Z	   12 Quit	
+2026-12-30T14:02:10.080564Z	    9 Quit	
+/usr/sbin/mysqld, Version: 8.4.8 (MySQL Community Server - GPL). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time                 Id Command    Argument
+2026-12-30T14:02:11.925126Z	    0 Execute	CREATE TABLE performance_schema.innodb_redo_log_files(
+`FILE_ID` BIGINT NOT NULL COMMENT 'Id of the file.',
+`FILE_NAME` VARCHAR(2000) NOT NULL COMMENT 'Path to the file.',
+`START_LSN` BIGINT NOT NULL COMMENT 'LSN of the first block in the file.',
+`END_LSN` BIGINT NOT NULL COMMENT 'LSN after the last block in the file.',
+`SIZE_IN_BYTES` BIGINT NOT NULL COMMENT 'Size of the file (in bytes).',
+`IS_FULL` TINYINT NOT NULL COMMENT '1 iff file has no free space inside.',
+`CONSUMER_LEVEL` INT NOT NULL COMMENT 'All redo log consumers registered on smaller levels than this value, have already consumed this file.'
+)engine = 'performance_schema'
+2026-12-30T14:02:12.029360Z	    7 Connect	root@localhost on  using Socket
+2026-12-30T14:02:12.029556Z	    7 Query	select @@version_comment limit 1
+2026-12-30T14:02:12.029701Z	    7 Query	select 1
+2026-12-30T14:02:12.029807Z	    7 Quit	
+2026-12-30T14:02:12.035887Z	    8 Connect	root@localhost on  using Socket
+2026-12-30T14:02:12.036087Z	    8 Query	select @@version_comment limit 1
+2026-12-30T14:02:12.036222Z	    8 Query	select 'after restart'
+2026-12-30T14:02:12.036281Z	    8 Quit	

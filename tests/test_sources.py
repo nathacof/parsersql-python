@@ -144,7 +144,8 @@ def test_processlist_of_a_real_server(server):
     assert [row.sql for row in found if row.state == "User sleep"] == [SPOOF, SPOOF]
     assert len({row.sample_time for row in found}) == 2
     assert not any(row.truncated for row in found)
-    assert all(row.extra == ({"Progress": "0.000"} if "mariadb" in server else {}) for row in found)
+    after_info = {"mariadb": ["Progress"], "percona": ["Time_ms", "Rows_sent", "Rows_examined"]}
+    assert all(list(row.extra) == after_info.get(server.split("-")[0], []) for row in found)
     assert {row.db for row in found} == {None}
     raw = (DATA / server / "processlist").read_bytes()
     assert len(found) == raw.count(b" row *") - 2  # two of them are inside the query
