@@ -1,0 +1,62 @@
+TS 1798635218.891770700 2026-12-30 12:53:38
+*************************** 1. row ***************************
+     Id: 5
+   User: event_scheduler
+   Host: localhost
+     db: NULL
+Command: Daemon
+   Time: 0
+  State: Waiting on empty queue
+   Info: NULL
+*************************** 2. row ***************************
+     Id: 9
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 0
+  State: User sleep
+   Info: select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+*************************** 3. row ***************************
+     Id: 10
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 0
+  State: init
+   Info: SHOW FULL PROCESSLIST
+TS 1798635219.203276758 2026-12-30 12:53:39
+*************************** 1. row ***************************
+     Id: 5
+   User: event_scheduler
+   Host: localhost
+     db: NULL
+Command: Daemon
+   Time: 1
+  State: Waiting on empty queue
+   Info: NULL
+*************************** 2. row ***************************
+     Id: 9
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 1
+  State: User sleep
+   Info: select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+*************************** 3. row ***************************
+     Id: 11
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 0
+  State: init
+   Info: SHOW FULL PROCESSLIST

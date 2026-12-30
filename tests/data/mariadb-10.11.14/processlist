@@ -1,0 +1,48 @@
+TS 1798635213.592571011 2026-12-30 12:53:33
+*************************** 1. row ***************************
+      Id: 6
+    User: root
+    Host: localhost
+      db: NULL
+ Command: Query
+    Time: 0
+   State: User sleep
+    Info: select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+Progress: 0.000
+*************************** 2. row ***************************
+      Id: 7
+    User: root
+    Host: localhost
+      db: NULL
+ Command: Query
+    Time: 0
+   State: starting
+    Info: SHOW FULL PROCESSLIST
+Progress: 0.000
+TS 1798635213.903958166 2026-12-30 12:53:33
+*************************** 1. row ***************************
+      Id: 6
+    User: root
+    Host: localhost
+      db: NULL
+ Command: Query
+    Time: 0
+   State: User sleep
+    Info: select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+Progress: 0.000
+*************************** 2. row ***************************
+      Id: 8
+    User: root
+    Host: localhost
+      db: NULL
+ Command: Query
+    Time: 0
+   State: starting
+    Info: SHOW FULL PROCESSLIST
+Progress: 0.000

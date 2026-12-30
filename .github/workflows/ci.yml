@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true}
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install .[test]
+      - run: pytest
+  sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install --config-settings=cmake.define.PARSERSQL_SANITIZE=ON .[test]
+      - run: |
+          export LD_PRELOAD="$(gcc -print-file-name=libasan.so) $(gcc -print-file-name=libubsan.so) $(gcc -print-file-name=libstdc++.so)"
+          export ASAN_OPTIONS=detect_leaks=0
+          pytest
+          python tests/fuzz.py 60 "$GITHUB_RUN_NUMBER"
+  wheels:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {submodules: true}
+      - run: pipx run cibuildwheel --output-dir wheelhouse
+      - uses: actions/upload-artifact@v4
+        with: {name: wheels, path: wheelhouse}

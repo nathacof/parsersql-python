@@ -1,0 +1,21 @@
+*************************** 1. row ***************************
+     Id: 4
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 2
+  State: User sleep
+   Info: select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************
+*************************** 2. row ***************************
+     Id: 7
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 0
+  State: starting
+   Info: SHOW PROCESSLIST

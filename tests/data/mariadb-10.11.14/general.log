@@ -1,0 +1,56 @@
+/usr/sbin/mariadbd, Version: 10.11.14-MariaDB-0ubuntu0.24.04.1-log (Ubuntu 24.04). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time		    Id Command	Argument
+261230 12:53:33	     4 Connect	root@localhost on  using Socket
+		     4 Query	select @@version_comment limit 1
+		     4 Query	select 1
+		     4 Quit	
+		     5 Connect	root@localhost on  using Socket
+		     5 Query	select @@version_comment limit 1
+		     5 Query	create database d
+		     5 Query	SELECT DATABASE()
+		     5 Init DB	d
+		     5 Query	create table t (id int primary key, s varchar(50))
+		     5 Query	insert into t values (1,'one'),(2,'multi
+line	tab')
+		     5 Query	prepare p from 'select s from t where id = ?'
+		     5 Prepare	select s from t where id = ?
+		     5 Query	set @i = 1
+		     5 Query	execute p using @i
+		     5 Execute	select s from t where id = 1
+		     5 Query	deallocate prepare p
+		     5 Query	select s
+  from t
+
+ where id = 2
+		     5 Query	select  'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+		     5 Quit	
+		     6 Connect	root@localhost on  using Socket
+		     6 Query	select @@version_comment limit 1
+		     6 Query	select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+		     7 Connect	root@localhost on  using Socket
+		     7 Query	select @@version_comment limit 1
+		     7 Query	SHOW FULL PROCESSLIST
+		     7 Quit	
+		     8 Connect	root@localhost on  using Socket
+		     8 Query	select @@version_comment limit 1
+		     8 Query	SHOW FULL PROCESSLIST
+		     8 Quit	
+261230 12:53:34	     9 Connect	root@localhost on  using Socket
+		     9 Query	select @@version_comment limit 1
+		     9 Query	SHOW PROCESSLIST
+		     9 Quit	
+/usr/sbin/mariadbd, Version: 10.11.14-MariaDB-0ubuntu0.24.04.1-log (Ubuntu 24.04). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time		    Id Command	Argument
+261230 12:53:34	     4 Connect	root@localhost on  using Socket
+		     4 Query	select @@version_comment limit 1
+		     4 Query	select 1
+		     4 Quit	
+		     5 Connect	root@localhost on  using Socket
+		     5 Query	select @@version_comment limit 1
+		     5 Query	select 'after restart'
+		     5 Quit	

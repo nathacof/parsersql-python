@@ -1,0 +1,56 @@
+/usr/sbin/mysqld, Version: 5.6.51-log (MySQL Community Server (GPL)). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time                 Id Command    Argument
+261230 12:53:34	    1 Connect	root@localhost as  on 
+		    1 Query	select @@version_comment limit 1
+		    1 Query	select 1
+		    1 Quit	
+		    2 Connect	root@localhost as  on 
+		    2 Query	select @@version_comment limit 1
+		    2 Query	create database d
+		    2 Query	SELECT DATABASE()
+		    2 Init DB	d
+		    2 Query	create table t (id int primary key, s varchar(50))
+		    2 Query	insert into t values (1,'one'),(2,'multi
+line	tab')
+		    2 Query	PREPARE p FROM ...
+		    2 Prepare	select s from t where id = ?
+		    2 Query	set @i = 1
+		    2 Query	execute p using @i
+		    2 Execute	select s from t where id = 1
+		    2 Query	deallocate prepare p
+		    2 Query	select s
+  from t
+
+ where id = 2
+		    2 Query	select  'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+		    2 Quit	
+		    3 Connect	root@localhost as  on 
+		    3 Query	select @@version_comment limit 1
+		    3 Query	select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+261230 12:53:35	    4 Connect	root@localhost as  on 
+		    4 Query	select @@version_comment limit 1
+		    4 Query	SHOW FULL PROCESSLIST
+		    4 Quit	
+		    5 Connect	root@localhost as  on 
+		    5 Query	select @@version_comment limit 1
+		    5 Query	SHOW FULL PROCESSLIST
+		    5 Quit	
+		    6 Connect	root@localhost as  on 
+		    6 Query	select @@version_comment limit 1
+		    6 Query	SHOW PROCESSLIST
+		    6 Quit	
+/usr/sbin/mysqld, Version: 5.6.51-log (MySQL Community Server (GPL)). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time                 Id Command    Argument
+261230 12:53:39	    1 Connect	root@localhost as  on 
+		    1 Query	select @@version_comment limit 1
+		    1 Query	select 1
+		    1 Quit	
+		    2 Connect	root@localhost as  on 
+		    2 Query	select @@version_comment limit 1
+		    2 Query	select 'after restart'
+		    2 Quit	

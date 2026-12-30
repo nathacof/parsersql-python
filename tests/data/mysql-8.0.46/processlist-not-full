@@ -1,0 +1,30 @@
+*************************** 1. row ***************************
+     Id: 5
+   User: event_scheduler
+   Host: localhost
+     db: NULL
+Command: Daemon
+   Time: 1
+  State: Waiting on empty queue
+   Info: NULL
+*************************** 2. row ***************************
+     Id: 9
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 1
+  State: User sleep
+   Info: select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************
+*************************** 3. row ***************************
+     Id: 12
+   User: root
+   Host: localhost
+     db: NULL
+Command: Query
+   Time: 0
+  State: init
+   Info: SHOW PROCESSLIST

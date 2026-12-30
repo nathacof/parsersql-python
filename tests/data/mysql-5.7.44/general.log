@@ -1,0 +1,56 @@
+/usr/sbin/mysqld, Version: 5.7.44-log (MySQL Community Server (GPL)). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time                 Id Command    Argument
+2026-12-30T12:53:37.968163Z	    2 Connect	root@localhost on  using Socket
+2026-12-30T12:53:37.968353Z	    2 Query	select @@version_comment limit 1
+2026-12-30T12:53:37.969086Z	    2 Query	select 1
+2026-12-30T12:53:37.969836Z	    2 Quit	
+2026-12-30T12:53:37.975161Z	    3 Connect	root@localhost on  using Socket
+2026-12-30T12:53:37.975245Z	    3 Query	select @@version_comment limit 1
+2026-12-30T12:53:37.975381Z	    3 Query	create database d
+2026-12-30T12:53:37.976253Z	    3 Query	SELECT DATABASE()
+2026-12-30T12:53:37.976298Z	    3 Init DB	d
+2026-12-30T12:53:37.976389Z	    3 Query	create table t (id int primary key, s varchar(50))
+2026-12-30T12:53:37.979087Z	    3 Query	insert into t values (1,'one'),(2,'multi
+line	tab')
+2026-12-30T12:53:37.982965Z	    3 Query	PREPARE p FROM ...
+2026-12-30T12:53:37.983583Z	    3 Prepare	select s from t where id = ?
+2026-12-30T12:53:37.983655Z	    3 Query	set @i = 1
+2026-12-30T12:53:37.983691Z	    3 Query	execute p using @i
+2026-12-30T12:53:37.983700Z	    3 Execute	select s from t where id = 1
+2026-12-30T12:53:37.983891Z	    3 Query	deallocate prepare p
+2026-12-30T12:53:37.983922Z	    3 Query	select s
+  from t
+
+ where id = 2
+2026-12-30T12:53:37.983982Z	    3 Query	select  'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+2026-12-30T12:53:37.984418Z	    3 Quit	
+2026-12-30T12:53:37.989729Z	    4 Connect	root@localhost on  using Socket
+2026-12-30T12:53:37.989828Z	    4 Query	select @@version_comment limit 1
+2026-12-30T12:53:37.989913Z	    4 Query	select sleep(2), 'a
+Id: 99
+Info: fake
+*************************** 9. row ***************************'
+2026-12-30T12:53:38.396899Z	    5 Connect	root@localhost on  using Socket
+2026-12-30T12:53:38.397000Z	    5 Query	select @@version_comment limit 1
+2026-12-30T12:53:38.397074Z	    5 Query	SHOW FULL PROCESSLIST
+2026-12-30T12:53:38.397542Z	    5 Quit	
+2026-12-30T12:53:38.707386Z	    6 Connect	root@localhost on  using Socket
+2026-12-30T12:53:38.707515Z	    6 Query	select @@version_comment limit 1
+2026-12-30T12:53:38.707616Z	    6 Query	SHOW FULL PROCESSLIST
+2026-12-30T12:53:38.707707Z	    6 Quit	
+2026-12-30T12:53:39.016709Z	    7 Connect	root@localhost on  using Socket
+2026-12-30T12:53:39.016856Z	    7 Query	select @@version_comment limit 1
+2026-12-30T12:53:39.017007Z	    7 Query	SHOW PROCESSLIST
+2026-12-30T12:53:39.017175Z	    7 Quit	
+/usr/sbin/mysqld, Version: 5.7.44-log (MySQL Community Server (GPL)). started with:
+Tcp port: 0  Unix socket: /tmp/sample/s.sock
+Time                 Id Command    Argument
+2026-12-30T12:53:43.119171Z	    2 Connect	root@localhost on  using Socket
+2026-12-30T12:53:43.120063Z	    2 Query	select @@version_comment limit 1
+2026-12-30T12:53:43.120623Z	    2 Query	select 1
+2026-12-30T12:53:43.120721Z	    2 Quit	
+2026-12-30T12:53:43.127858Z	    3 Connect	root@localhost on  using Socket
+2026-12-30T12:53:43.128011Z	    3 Query	select @@version_comment limit 1
+2026-12-30T12:53:43.128117Z	    3 Query	select 'after restart'
+2026-12-30T12:53:43.128170Z	    3 Quit	
