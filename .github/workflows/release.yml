@@ -1,0 +1,89 @@
+name: Release
+# See RELEASING.md. A tag builds, tests and uploads. Running it by hand only builds and tests.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  sdist:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {submodules: true, persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.14"}
+      - name: Check that the tag is the version
+        if: github.event_name == 'push'
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          test "$GITHUB_REF_NAME" = "v$version"
+      - run: pip install build twine
+      - run: python -m build --sdist
+      - run: twine check --strict dist/*
+      - name: Build and test from the source package alone
+        run: |
+          mkdir /tmp/source
+          tar xzf dist/*.tar.gz -C /tmp/source --strip-components=1
+          pip install "/tmp/source[test]"
+          cd /tmp/source
+          pytest
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: dist-sdist, path: dist/*.tar.gz, if-no-files-found: error}
+
+  wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {submodules: true, persist-credentials: false}
+      - uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: "dist-${{ matrix.os }}", path: wheelhouse/*.whl, if-no-files-found: error}
+
+  testpypi:
+    needs: [sdist, wheels]
+    # A private repo can't ask for the approval that the next step needs.
+    if: github.event_name == 'push' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    environment: {name: testpypi, url: "https://test.pypi.org/p/parsersql"}
+    permissions:
+      id-token: write # for Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: "dist-*", path: dist, merge-multiple: true}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with: {repository-url: "https://test.pypi.org/legacy/"}
+
+  try-testpypi:
+    needs: testpypi
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.14"}
+      - name: Install from TestPyPI, which can take a minute to show a new version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pip install --no-cache-dir --no-deps --only-binary :all: --index-url https://test.pypi.org/simple/ "parsersql==$version" && break
+            sleep 15
+          done
+          python -c 'import parsersql; d = parsersql.digest("SELECT a FROM t WHERE id = 7", dialect="mysql"); assert d.text == "SELECT a FROM t WHERE id = ?", d.text'
+
+  pypi:
+    needs: try-testpypi
+    runs-on: ubuntu-24.04
+    environment: {name: pypi, url: "https://pypi.org/p/parsersql"} # waits for the owner's approval
+    permissions:
+      id-token: write # for Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: {pattern: "dist-*", path: dist, merge-multiple: true}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

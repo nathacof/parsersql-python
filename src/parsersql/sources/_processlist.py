@@ -51,9 +51,7 @@ def _null(value: str) -> str | None:
     return None if value == "NULL" else value
 
 
-def _read_row(
-    lines: Lines, number: int, sample: datetime | None, full: bool, crlf: bool
-) -> ProcesslistRow:
+def _read_row(lines: Lines, number: int, sample: datetime | None, full: bool, crlf: bool) -> ProcesslistRow:
     first_line = lines.number
     values: dict[str, str] = {}
     width = 0

@@ -9,18 +9,33 @@ description = "Python bindings for ProxySQL's ParserSQL, with readers for MySQL 
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-only"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "licenses/*.txt"]
+authors = [{ name = "nathacof" }]
+keywords = ["mysql", "postgresql", "mariadb", "proxysql", "sql", "parser", "digest", "binlog", "general-log", "processlist"]
 classifiers = [
   "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
   "Operating System :: POSIX :: Linux",
   "Programming Language :: C++",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Database",
 ]
 
+[project.urls]
+Repository = "https://github.com/nathacof/parsersql-python"
+Changelog = "https://github.com/nathacof/parsersql-python/blob/main/CHANGELOG.md"
+Issues = "https://github.com/nathacof/parsersql-python/issues"
+ParserSQL = "https://github.com/ProxySQL/ParserSQL"
+
 [project.optional-dependencies]
 zstd = ["zstandard>=0.22; python_version < '3.14'"]
-test = ["pytest>=8", "zstandard>=0.22"]
+test = ["pytest>=8", "zstandard>=0.22; python_version < '3.14'"]
 
 [tool.scikit-build]
 minimum-version = "0.10"
@@ -34,8 +49,14 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 110
+extend-exclude = ["extern"]
 
 [tool.cibuildwheel]
-build = ["cp311-manylinux_x86_64", "cp312-manylinux_x86_64"]
-test-requires = ["pytest", "zstandard"]
+# The wheel for 3.12 also serves later versions. 3.14 is here to test it there.
+build = ["cp311-*", "cp312-*", "cp314-*"]
+skip = ["*-win32", "*_i686"]
+test-extras = ["test"]
 test-command = "pytest {project}/tests"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "11.0" }

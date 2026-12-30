@@ -3,7 +3,11 @@
 Parse MySQL and PostgreSQL statements from Python with [ParserSQL](https://github.com/ProxySQL/ParserSQL), the parser that ProxySQL can use. It also
 reads statements out of a MySQL general log, a binary log, a relay log and the output of `SHOW FULL PROCESSLIST\G`.
 
-This is an independent project. It isn't made or endorsed by the ProxySQL team.
+**This is an independent project. It isn't an official ProxySQL project, and the ProxySQL team doesn't make or endorse it.**
+
+```bash
+pip install parsersql
+```
 
 ```python
 import parsersql
@@ -170,7 +174,7 @@ pytest && python tests/fuzz.py 60 1
 
 `tests/compare_original.py` compares this module with the original library on your own SQL files. `tools/make_samples.sh` and
 `tools/make_binlog_samples.sh` make the files in `tests/data`.
-Never put SQL from a real server in this repo.
+Never put SQL from a real server in this repo. How to make a release is in [RELEASING.md](https://github.com/nathacof/parsersql-python/blob/main/RELEASING.md).
 
 To move to a new ParserSQL release, check out its tag in `extern/ParserSQL`, run all of the above, and list the digests that changed.
 
@@ -178,4 +182,4 @@ It needs Linux, Python 3.11 or later, and a C++17 compiler. One package covers P
 
 ## License
 
-GPL version 3, the same as ParserSQL. A program that you give to others and that imports this module needs a compatible license.
+GPL version 3, the same as ParserSQL, which is inside the package. So are nanobind and robin-map, with the licenses in `licenses/`. A program that you give to others and that imports this module needs a compatible license.

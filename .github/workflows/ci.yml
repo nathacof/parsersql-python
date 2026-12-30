@@ -1,29 +1,40 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: "3.14"}
+      - run: pip install ruff==0.16.9
+      - run: ruff check .
+      - run: ruff format --check .
   test:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13", "3.14"]
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v4
-        with: {submodules: true}
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {submodules: true, persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: "${{ matrix.python }}"}
       - run: pip install .[test]
       - run: pytest
   sanitizers:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with: {submodules: true}
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {submodules: true, persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: {python-version: "3.12"}
       - run: pip install --config-settings=cmake.define.PARSERSQL_SANITIZE=ON .[test]
       - run: |
@@ -32,11 +43,3 @@ jobs:
           pytest
           python tests/fuzz.py 60 "$GITHUB_RUN_NUMBER"
           python tests/fuzz_binlog.py 30 "$GITHUB_RUN_NUMBER"
-  wheels:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with: {submodules: true}
-      - run: pipx run cibuildwheel --output-dir wheelhouse
-      - uses: actions/upload-artifact@v4
-        with: {name: wheels, path: wheelhouse}
