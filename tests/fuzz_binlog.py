@@ -11,7 +11,7 @@ import time
 import zlib
 from pathlib import Path
 
-from parsersql.sources import SourceError, binlog
+from parsersql.sources import RowChange, SourceError, Statement, binlog, binlog_events
 
 LOGS = [path.read_bytes() for path in sorted((Path(__file__).parent / "data").glob("*/*log.0*"))]
 
@@ -58,8 +58,24 @@ def main(seconds: float, seed: int) -> None:
         log = b"\xfebin" + log_events[0] + b"".join(log_events[max(1, at - 3) : at + 4])
         start = time.monotonic()
         try:
-            for record in binlog(io.BytesIO(log)):
-                repr(record)
+            seen, records = [], []
+            try:
+                for e in binlog_events(io.BytesIO(log)):
+                    repr(e)
+                    seen.append(e)
+            finally:
+                # What binlog() gives, up to where it stops, has to be the same.
+                try:
+                    records.extend(binlog(io.BytesIO(log)))
+                except SourceError:
+                    pass
+                kept = [e.record for e in seen if isinstance(e.record, (Statement, RowChange))]
+                assert repr(kept[: len(records)]) == repr(records)
+                for e in seen[-3:]:
+                    try:
+                        next(binlog_events(io.BytesIO(log), start=e.position), None)
+                    except SourceError:
+                        pass
         except SourceError:
             stopped += 1
         except BaseException:

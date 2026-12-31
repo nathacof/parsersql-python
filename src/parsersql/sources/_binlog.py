@@ -6,6 +6,7 @@ import re
 import uuid
 import zlib
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, BinaryIO
@@ -46,6 +47,29 @@ _PARTIAL_UPDATE = 39
 _NOTHING_TO_READ = frozenset({5, 9, 11, 13, 14, 17})
 _NOTHING_TO_READ |= {_STOP, _ROTATE, 16, 27, 28, 35, 36, 37, 38, 41}
 _NOTHING_TO_READ |= {161, 163}
+_KNOWN = _NOTHING_TO_READ | _ROWS.keys() | {
+    _QUERY, _FORMAT, _EXECUTE_LOAD, _TABLE_MAP, _ROWS_QUERY, _PAYLOAD, _GTID, _ANONYMOUS_GTID, _TAGGED_GTID,
+    _ANNOTATE_ROWS, _MARIADB_GTID, _MARIADB_ENCRYPTION, _QUERY_COMPRESSED,
+}  # fmt: skip
+
+# The names in the source of MySQL and MariaDB, without EVENT or LOG_EVENT. MariaDB has its own from 160.
+_NAMES = {
+    1: "START_V3", 2: "QUERY", 3: "STOP", 4: "ROTATE", 5: "INTVAR", 6: "LOAD", 7: "SLAVE", 8: "CREATE_FILE",
+    9: "APPEND_BLOCK", 10: "EXEC_LOAD", 11: "DELETE_FILE", 12: "NEW_LOAD", 13: "RAND", 14: "USER_VAR",
+    15: "FORMAT_DESCRIPTION", 16: "XID", 17: "BEGIN_LOAD_QUERY", 18: "EXECUTE_LOAD_QUERY", 19: "TABLE_MAP",
+    20: "PRE_GA_WRITE_ROWS", 21: "PRE_GA_UPDATE_ROWS", 22: "PRE_GA_DELETE_ROWS",
+    23: "WRITE_ROWS_V1", 24: "UPDATE_ROWS_V1", 25: "DELETE_ROWS_V1", 26: "INCIDENT", 27: "HEARTBEAT",
+    28: "IGNORABLE", 29: "ROWS_QUERY", 30: "WRITE_ROWS", 31: "UPDATE_ROWS", 32: "DELETE_ROWS", 33: "GTID",
+    34: "ANONYMOUS_GTID", 35: "PREVIOUS_GTIDS", 36: "TRANSACTION_CONTEXT", 37: "VIEW_CHANGE",
+    38: "XA_PREPARE", 39: "PARTIAL_UPDATE_ROWS", 40: "TRANSACTION_PAYLOAD", 41: "HEARTBEAT_V2",
+    42: "GTID_TAGGED",
+    160: "ANNOTATE_ROWS", 161: "BINLOG_CHECKPOINT", 162: "GTID", 163: "GTID_LIST", 164: "START_ENCRYPTION",
+    165: "QUERY_COMPRESSED", 166: "WRITE_ROWS_COMPRESSED_V1", 167: "UPDATE_ROWS_COMPRESSED_V1",
+    168: "DELETE_ROWS_COMPRESSED_V1", 169: "WRITE_ROWS_COMPRESSED", 170: "UPDATE_ROWS_COMPRESSED",
+    171: "DELETE_ROWS_COMPRESSED", 172: "PARTIAL_ROW_DATA",
+}  # fmt: skip
+# Events about the file, which don't belong to a transaction.
+_ABOUT_THE_FILE = frozenset({_STOP, _ROTATE, _FORMAT, 27, 35, 41, 161, 163})
 
 _ANSI_QUOTES, _NO_BACKSLASH_ESCAPES = 1 << 2, 1 << 20
 
@@ -101,6 +125,43 @@ class RowChange:
     sql: str | None = field(repr=False)  # the original statement, if the server logged it
 
 
+@dataclass(frozen=True, slots=True)
+class LogFormat:
+    """The first event of a log. A relay log has another one, for what comes from the source."""
+
+    server_version: str
+    checksums: bool  # whether the events that follow have one
+
+
+@dataclass(frozen=True, slots=True)
+class Rotate:
+    """The log goes on in another file."""
+
+    file: str
+    position: int
+
+
+@dataclass(frozen=True, slots=True)
+class BinlogEvent:
+    """One event, with its header. Its repr leaves the body out, because it can hold values."""
+
+    type: str  # UNKNOWN_ and the number, for one that this version doesn't know
+    type_code: int
+    time: datetime | None  # None when the server didn't write one
+    server_id: int
+    flags: int
+    gtid: str | None  # None for an event about the file, such as ROTATE
+    position: (
+        int  # in this file. An event inside a compressed transaction has the position of the transaction
+    )
+    size: int  # with header and checksum
+    # As the server wrote it: about the source's log in a relay log, and 0 inside a compressed transaction.
+    end_position: int
+    compressed: bool  # True when it was inside a compressed transaction
+    record: Statement | RowChange | LogFormat | Rotate | None
+    body: bytes = field(repr=False)  # without header and checksum
+
+
 @dataclass(slots=True)
 class _Table:
     db: str
@@ -117,39 +178,68 @@ class _Event:
     flags: int
     position: int
     body: bytes
+    size: int
+    end_position: int
+    compressed: bool = False
 
 
 class _Binlog:
     def __init__(self, file: BinaryIO) -> None:
         self._file = file
         self._checksums = False
+        self._server = b""
         self._post_headers = b""
         self._tables: dict[int, _Table] = {}
         self._gtid: str | None = None
         self._sql: str | None = None  # the original statement of the row changes that follow
         self._sql_mode: int | None = None
 
-    def read(self) -> Iterator[Statement | RowChange]:
+    def read(self, start: int | None = None) -> Iterator[_Event]:
+        """Every event. One that holds a compressed transaction comes before the events inside it."""
         magic = self._file.read(4)
         if magic == _ENCRYPTED:
             raise SourceError("this log is encrypted, and only the server can read it", position=0)
         if magic != _MAGIC:
             raise SourceError("this isn't a binary log", position=0)
         position = 4
+        if start is not None:
+            self._skip_to(start)
+            position = start
         while header := self._file.read(_HEADER):
             try:
-                event, size = self._event(header, position)
-                yield from self._records(event)
+                event = self._event(header, position)
+                yield event
+                if event.kind == _PAYLOAD:
+                    yield from self._payload(event, Reader(event.body))
             except Malformed as error:
                 raise SourceError(str(error), position=position) from None
-            position += size
+            position += event.size
 
-    def _event(self, header: bytes, position: int) -> tuple[_Event, int]:
+    def _skip_to(self, start: int) -> None:
+        """Go from header to header, because a format on the way says how to read what follows it."""
+        position = 4
+        while position < start:
+            self._file.seek(position)
+            header = self._file.read(_HEADER)
+            size = int.from_bytes(header[9:13], "little")
+            if len(header) < _HEADER or size < _HEADER:
+                break
+            if header[4] == _FORMAT and position + size <= start:
+                try:
+                    self._event(header, position)
+                except Malformed as error:
+                    raise SourceError(str(error), position=position) from None
+            position += size
+        if position != start or start > self._file.seek(0, os.SEEK_END):
+            raise SourceError("no event starts here", position=start)
+        self._file.seek(start)
+
+    def _event(self, header: bytes, position: int) -> _Event:
         if len(header) < _HEADER:
             raise Malformed("the file ends in the middle of an event")
         fields = Reader(header)
         seconds, kind, server_id = fields.uint(4), fields.uint(1), fields.uint(4)
-        size, _, flags = fields.uint(4), fields.uint(4), fields.uint(2)
+        size, end_position, flags = fields.uint(4), fields.uint(4), fields.uint(2)
         if size < _HEADER:
             raise Malformed("an event has a size that isn't possible")
         body = self._file.read(size - _HEADER)
@@ -169,7 +259,7 @@ class _Binlog:
             body, checksum = body[:-4], body[-4:]
             if zlib.crc32(body, zlib.crc32(header)) != int.from_bytes(checksum, "little"):
                 raise Malformed("an event is damaged: its checksum is wrong")
-        return _Event(kind, seconds, server_id, flags, position, body), size
+        return _Event(kind, seconds, server_id, flags, position, body, size, end_position)
 
     def _format(self, body: bytes) -> bool:
         """Read the event that describes the others. Returns whether it has a checksum itself."""
@@ -188,36 +278,65 @@ class _Binlog:
         if method > 1:
             raise Malformed("this log uses an unknown kind of checksum")
         self._checksums = method == 1
+        self._server = server
         self._tables.clear()
         return has_byte
 
-    def _records(self, event: _Event) -> Iterator[Statement | RowChange]:
+    def statements(self) -> Iterator[Statement | RowChange]:
+        """Stops at an event that could hold a change this version can't read."""
+        for event in self.read():
+            if event.kind == _INCIDENT:
+                message = "the server noted here that it lost events, so this log isn't complete"
+                raise SourceError(message, position=event.position)
+            if event.kind not in _KNOWN and not event.flags & _IGNORABLE:
+                raise SourceError(f"event type {event.kind} is not supported", position=event.position)
+            record = self.record(event)
+            if isinstance(record, (Statement, RowChange)):
+                yield record
+
+    def events(self, start: int | None = None) -> Iterator[BinlogEvent]:
+        for event in self.read(start):
+            record = self.record(event)
+            yield BinlogEvent(
+                _NAMES.get(event.kind) or f"UNKNOWN_{event.kind}", event.kind,
+                _time(event.seconds) if event.seconds else None, event.server_id, event.flags,
+                None if event.kind in _ABOUT_THE_FILE else self._gtid,
+                event.position, event.size, event.end_position, event.compressed, record, event.body,
+            )  # fmt: skip
+
+    def record(self, event: _Event) -> Statement | RowChange | LogFormat | Rotate | None:
+        try:
+            return self._record(event)
+        except Malformed as error:
+            raise SourceError(str(error), position=event.position) from None
+
+    def _record(self, event: _Event) -> Statement | RowChange | LogFormat | Rotate | None:
         kind, reader = event.kind, Reader(event.body)
         if kind in _ROWS:
-            yield self._row_change(event, reader)
-        elif kind == _TABLE_MAP:
-            self._table_map(reader)
-        elif kind in (_QUERY, _QUERY_COMPRESSED, _EXECUTE_LOAD):
-            yield self._query(event, reader)
-        elif kind in (_ROWS_QUERY, _ANNOTATE_ROWS):
+            return self._row_change(event, reader)
+        if kind in (_QUERY, _QUERY_COMPRESSED, _EXECUTE_LOAD):
+            return self._query(event, reader)
+        if kind in (_ROWS_QUERY, _ANNOTATE_ROWS):
             if kind == _ROWS_QUERY:
                 reader.take(1)  # a length, but only of the first 255 bytes
             self._sql = text(reader.take(reader.left))
-            yield Statement(
+            return Statement(
                 _time(event.seconds), event.server_id, event.position, self._gtid,
                 None, None, self._sql, True, self._sql_mode,
             )  # fmt: skip
+        if kind == _FORMAT:
+            return LogFormat(text(self._server.rstrip(b"\0")), self._checksums)
+        if kind == _ROTATE:
+            position = reader.uint(8)
+            return Rotate(text(reader.take(reader.left)), position)
+        if kind == _TABLE_MAP:
+            self._table_map(reader)
         elif kind in (_GTID, _ANONYMOUS_GTID, _TAGGED_GTID, _MARIADB_GTID):
             self._gtid = _read_gtid(event, reader)
             self._sql = self._sql_mode = None
-        elif kind == _PAYLOAD:
-            yield from self._payload(event, reader)
         elif kind == _MARIADB_ENCRYPTION:
             raise Malformed("the rest of this log is encrypted, and only the server can read it")
-        elif kind == _INCIDENT:
-            raise Malformed("the server noted here that it lost events, so this log isn't complete")
-        elif kind != _FORMAT and kind not in _NOTHING_TO_READ and not event.flags & _IGNORABLE:
-            raise Malformed(f"event type {kind} is not supported")
+        return None
 
     def _post_header(self, kind: int, reader: Reader) -> Reader:
         size = self._post_headers[kind - 1] if kind <= len(self._post_headers) else 0
@@ -244,7 +363,7 @@ class _Binlog:
             thread_id, db or None, text(sql), False, mode,
         )  # fmt: skip
 
-    def _payload(self, event: _Event, reader: Reader) -> Iterator[Statement | RowChange]:
+    def _payload(self, event: _Event, reader: Reader) -> Iterator[_Event]:
         """A transaction that MySQL compressed: whole events, without their checksums."""
         size, method = None, 0
         while kind := reader.packed():
@@ -262,12 +381,11 @@ class _Binlog:
         while inner.left:
             header = Reader(inner.take(_HEADER))
             seconds, kind, server_id = header.uint(4), header.uint(1), header.uint(4)
-            length, _, flags = header.uint(4), header.uint(4), header.uint(2)
+            size, end_position, flags = header.uint(4), header.uint(4), header.uint(2)
             if kind in (_PAYLOAD, _FORMAT):
                 raise Malformed("a compressed transaction holds an event that can't be there")
-            yield from self._records(
-                _Event(kind, seconds, server_id, flags, event.position, inner.take(length - _HEADER))
-            )
+            body = inner.take(size - _HEADER)
+            yield _Event(kind, seconds, server_id, flags, event.position, body, size, end_position, True)
 
     def _table_map(self, reader: Reader) -> None:
         post = self._post_header(_TABLE_MAP, reader)
@@ -491,10 +609,31 @@ def binlog(source: str | os.PathLike[str] | BinaryIO) -> Iterator[Statement | Ro
     It reads the file itself, so no other program is needed. With row-based logging the SQL is there
     only when ``binlog_rows_query_log_events`` was on (in MariaDB, ``binlog_annotate_row_events``).
     """
+    with _open(source) as file:
+        yield from _Binlog(file).statements()
+
+
+def binlog_events(
+    source: str | os.PathLike[str] | BinaryIO, *, start: int | None = None
+) -> Iterator[BinlogEvent]:
+    """Read every event of a binary log or a relay log, one at a time.
+
+    An event that this version doesn't know has no record, and doesn't stop it. ``binlog`` stops there.
+    ``start`` is the position of the first event to read. Use the first event of a transaction, because
+    row changes need the description of their table. The file must be able to seek.
+    """
+    with _open(source) as file:
+        if start is not None and not file.seekable():
+            raise TypeError("start needs a file that can seek")
+        yield from _Binlog(file).events(start)
+
+
+@contextmanager
+def _open(source: str | os.PathLike[str] | BinaryIO) -> Iterator[BinaryIO]:
     if isinstance(source, (str, os.PathLike)):
         with open(source, "rb") as file:
-            yield from _Binlog(file).read()
+            yield file
     elif isinstance(source, io.TextIOBase) or not hasattr(source, "read"):
         raise TypeError("source must be a path or a file opened in binary mode")
     else:
-        yield from _Binlog(source).read()
+        yield source

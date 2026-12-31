@@ -121,6 +121,34 @@ It reads the file itself, so no other program is needed, and checks every checks
 
 One core read about 46,000 records a second from a row-based log of MySQL 8.4.
 
+### Every event of a binary log
+
+`sources.binlog` leaves out what isn't a statement or a row change. `sources.binlog_events` gives every event, with its header. It is new in 0.2.0.
+
+```python
+for e in sources.binlog_events("binlog.000001"):
+    print(e.position, e.size, e.type, e.gtid)
+    if isinstance(e.record, sources.Rotate):
+        print("goes on in", e.record.file)
+
+# Start again at the first event of a transaction
+for e in sources.binlog_events("binlog.000001", start=1659):
+    ...
+```
+
+- **`type`** is the server's name for the event, such as `GTID`, `QUERY`, `TABLE_MAP`, `WRITE_ROWS`, `XID` or `ROTATE`. MariaDB's names can differ: `ANNOTATE_ROWS` is its
+  `ROWS_QUERY`. `type_code` is the number in the file.
+- **`record`** is the `Statement` or `RowChange` that `binlog` gives, a `LogFormat`, a `Rotate`, or `None`. `body` has the bytes of the event.
+- **`record` and `body` hold real values.** They are for you to read, not to log. The `repr` leaves the values out.
+- **An unknown event doesn't stop it.** It comes as `UNKNOWN_` and its number, with `record=None`. An `INCIDENT` means that the server lost events. `binlog` stops at both, because
+  a change could be missing. Damage and encryption stop both of them.
+- **`position`** is in this file. `end_position` is what the server wrote: in a relay log it is about the source's log.
+- **A compressed transaction** comes first as `TRANSACTION_PAYLOAD`, then as the events inside it, with `compressed=True`. They have the `position` of the transaction, and 0 as
+  `end_position`.
+- **`start` has to be the first event of a transaction,** because row changes need the description of their table. A place where no event starts is a `SourceError`. The end of
+  the file is fine, and gives nothing until the server writes more.
+- **Memory:** it holds one event at a time, but a compressed transaction whole.
+
 ## Errors you will meet
 
 | You run | You get | Because |
