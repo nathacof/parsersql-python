@@ -3,7 +3,7 @@
 Versions follow [semantic versioning](https://semver.org). Before 1.0, a new minor version can change the interface.
 Digests can change when ParserSQL changes, so each entry says which ParserSQL is inside.
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-31)
 
 - `sources.binlog_events` gives every event of a binary log or relay log, with its header, and can start at any transaction.
 
