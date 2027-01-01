@@ -7,8 +7,10 @@ from typing import Any, Literal, NamedTuple
 
 from . import _core
 from ._core import Node
+from ._version import PARSERSQL_VERSION, __version__
 
 __all__ = [
+    "PARSERSQL_VERSION",
     "Digest",
     "LimitError",
     "Node",
@@ -16,6 +18,7 @@ __all__ = [
     "ParserSQLError",
     "Statement",
     "UnsupportedError",
+    "__version__",
     "digest",
     "parse",
     "walk",
