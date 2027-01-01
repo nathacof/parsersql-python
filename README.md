@@ -177,7 +177,8 @@ A digest hides values, also in a query that was cut off in the middle of a strin
 - **`parse()` is for queries, `CREATE TABLE` and `ALTER TABLE`.** ParserSQL 1.2.0 doesn't fully read `SHOW`, `GRANT`, `CREATE USER`, `CREATE VIEW`, `CREATE INDEX`,
   `DROP TABLE a, b`, `ROLLBACK TO`, `LOCK TABLES`, `KILL`, `FLUSH` and others, nor `SELECT @a := 5` and `SELECT N'y'`. Their digests are complete.
 - **The word-by-word digest stops at the first `;`**, so for a procedure with a `BEGIN ... END` body it covers only the start, and says `complete=False`.
-- **Store the module's version with a stored hash.** ParserSQL changes its digests between releases. The hash isn't the one in `stats_mysql_query_digest` or in
+- **Store `parsersql.PARSERSQL_VERSION` with a stored hash**, and the dialect, `d.method` and any SQL mode options. ParserSQL changes its digests between releases, and
+  each of the others can change the hash too. A new version doesn't change every hash, but check before you compare. The hash isn't the one in `stats_mysql_query_digest` or in
   `performance_schema`.
 - **Executable comments aren't in the tree.** For `SELECT 1 /*!80000 + 1 */` the server adds 1. `has_executable_comments` is then true.
 - **Values keep their SQL spelling.** `'it''s'` isn't decoded.
@@ -206,7 +207,9 @@ pytest && python tests/fuzz.py 60 1
 `tools/make_binlog_samples.sh` make the files in `tests/data`.
 Never put SQL from a real server in this repo. How to make a release is in [RELEASING.md](https://github.com/nathacof/parsersql-python/blob/main/RELEASING.md).
 
-To move to a new ParserSQL release, check out its tag in `extern/ParserSQL`, run all of the above, and list the digests that changed.
+A weekly workflow opens an issue when ParserSQL has a new release. `python tools/check_upstream.py` looks right now, and only prints.
+To move to a new release, check out its tag in `extern/ParserSQL`, change `PARSERSQL_VERSION` in `src/parsersql/_version.py`, run all of the above, and list the
+digests that changed.
 
 It needs Python 3.11 or later and a C++17 compiler. One package covers Python 3.12 and later. The tests run on every system that has a package, and the sanitizers on Linux.
 
